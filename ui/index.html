@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC-Steuerung</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <span class="wordmark">PC-Steuerung</span>
+  <span class="state"><i class="dot" id="dot"></i><span id="status" role="status">Startet</span></span>
+  <button class="btn-s" id="connect">Neu verbinden</button>
+</header>
+<main>
+  <div id="warnings" role="alert"></div>
+  <section class="metrics" id="metrics" aria-label="Messwerte">
+    <div><h2>CPU</h2><p class="mv" id="m-cpu">–</p><p class="ms">Temperatur</p></div>
+    <div><h2>Grafikkarte</h2><p class="mv" id="m-gpu">–</p><p class="ms">Temperatur</p></div>
+  </section>
+
+  <section>
+    <div class="head"><h1>Erkannte Hardware</h1><button class="btn-s" id="scan">Neu suchen</button></div>
+    <div id="hardware"><p class="note">Hardware wird gesucht</p></div>
+    <p class="note" id="programs"></p>
+  </section>
+
+  <section>
+    <h1>Drehzahl</h1>
+    <div id="speeds"></div>
+    <p class="note">Die Profile folgen der CPU-Temperatur, die Gehäuselüfter zusätzlich der Grafikkarte. Bei „Fest“ stoppen die Gehäuselüfter mit 0 %. Pumpen und CPU-Lüfter laufen immer weiter. Bei „BIOS“ greift das Programm nicht ein. Sonst wird ab 70 °C automatisch hochgeregelt, bei großer Hitze auf 100 %. Nach dem Schließen bleiben feste Drehzahlen und Farben, wie sie sind. Automatisch geregelt wird nur, solange das Programm offen ist. Anschlüsse am Mainboard mit Profil übernimmt danach wieder das BIOS.</p>
+  </section>
+
+  <section>
+    <div class="head"><h1>Beleuchtung</h1>
+      <div class="all">
+        <label class="btn-s">Farbe für alle<input type="color" id="all-color" value="#0071e3"></label>
+        <button class="btn-s" id="all-on">Alle an</button>
+        <button class="btn-s" id="all-off">Alle aus</button>
+      </div>
+    </div>
+    <div id="lights"></div>
+  </section>
+
+  <section>
+    <h1>Einrichtung</h1>
+    <div class="row setup" id="hub">
+      <div><h3>Lüfter je Anschluss</h3><p class="ms" id="ports">Für die Beleuchtung am Lian Li Hub</p></div>
+      <div class="ports" id="fans"></div>
+    </div>
+    <div class="row setup">
+      <div><h3>Nach dem Hochfahren anwenden</h3><p class="ms">Setzt Drehzahlen und Farben einmal und beendet sich wieder</p></div>
+      <label class="switch"><input type="checkbox" id="autostart" aria-label="Nach dem Hochfahren anwenden"><i></i></label>
+    </div>
+    <div class="row setup">
+      <div><h3>Updates</h3><p class="ms" id="update-info" role="status"></p></div>
+      <button class="btn-s" id="update">Nach Updates suchen</button>
+    </div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

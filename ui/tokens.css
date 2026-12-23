@@ -1,0 +1,18 @@
+/* Farben, Abstände und Schriften. Geist: SIL OFL 1.1, siehe fonts/OFL-Geist.txt */
+@font-face { font-family: "Geist"; src: url("fonts/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+:root {
+  --bg: #F5F5F7; --surface: #FFFFFF; --text: #1D1D1F; --text-2: #6E6E73; --text-3: #86868B;
+  --line: #D2D2D7; --accent: #0071E3; --link: #0066CC; --ok: #1F7A34; --warn: #B25000; --err: #D70015;
+  --font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px; --s9: 96px; --s10: 128px;
+  --r1: 8px; --r2: 12px; --r3: 20px; --float: 0 8px 24px rgba(0,0,0,.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) { --bg: #000000; --surface: #1D1D1F; --text: #F5F5F7; --text-2: #A1A1A6; --line: #424245; --accent: #2997FF; --link: #2997FF; --ok: #30D158; --warn: #FF9F0A; --err: #FF453A; }
+}
+* { box-sizing: border-box; margin: 0; }
+html { font-family: var(--font); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; font-size: 17px; line-height: 1.47; }
+.num, td.n, th.n { font-variant-numeric: tabular-nums; text-align: right; }
+.mono { font-family: var(--mono); }
+.wordmark { font-weight: 600; letter-spacing: .04em; }

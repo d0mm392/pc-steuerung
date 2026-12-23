@@ -1,0 +1,53 @@
+name: Bauen
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  setup:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller==6.* pywebview==6.2.1 pythonnet==3.2.1
+      - name: Tests
+        run: |
+          python tests/test_regelung.py
+          if ($LASTEXITCODE) { exit 1 }
+          python tests/test_licht.py
+          if ($LASTEXITCODE) { exit 1 }
+          python tests/test_anwenden.py
+        env:
+          PYTHONUTF8: "1"
+      - run: ./bau/holen.ps1
+      - name: Programm und Setup bauen
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v = python -c "from version import VERSION; print(VERSION)"
+          if ('${{ github.ref_type }}' -eq 'tag' -and '${{ github.ref_name }}' -ne "v$v") { throw "Tag passt nicht zu version.py ($v)" }
+          pyinstaller --noconfirm --windowed --uac-admin --name PC-Steuerung --icon bau/symbol.ico --add-data "ui;ui" led_steuerung.pyw
+          if ($LASTEXITCODE) { throw 'PyInstaller fehlgeschlagen' }
+          # Das fertige Programm muss Sensoren und Hardware-Erkennung laden können.
+          Copy-Item LHM dist\PC-Steuerung\LHM -Recurse
+          $p = Start-Process dist\PC-Steuerung\PC-Steuerung.exe '--pruefen bericht.json' -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Prüflauf hängt' }
+          Get-Content bericht.json -Encoding utf8
+          if (-not (Get-Content bericht.json -Raw | ConvertFrom-Json).ok) { throw 'Prüflauf fehlgeschlagen' }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --version 6.7.1 -y --no-progress; if ($LASTEXITCODE) { choco install innosetup -y --no-progress } }
+          & $iscc "/DVersion=$v" bau\setup.iss
+          if ($LASTEXITCODE) { throw 'Setup fehlgeschlagen' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setup
+          path: ausgabe/*.exe
+      - if: github.ref_type == 'tag'
+        run: gh release create ${{ github.ref_name }} (Get-Item ausgabe/*.exe).FullName --title "PC-Steuerung ${{ github.ref_name }}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

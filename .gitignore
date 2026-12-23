@@ -1,0 +1,12 @@
+OpenRGB/
+PawnIO/
+build/
+dist/
+ausgabe/
+*.spec
+__pycache__/
+einstellungen.json
+LHM/
+webview2/
+bericht.json
+.claude/
