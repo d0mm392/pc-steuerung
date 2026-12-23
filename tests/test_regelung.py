@@ -68,3 +68,20 @@ m=s.memory(); assert m["anschluesse"]==[CPUF]
 x,s=neu({CPUF:{"modus":"fest","fest":40}}, m); s.step(); s.set(CPUF,"bios",0); s.step(); assert x.log[-1]==(CPUF,r.HOLD), "alter BIOS-Wert unbekannt: sicher weiterlaufen"
 x,s=neu({}, {"start":-1,"anschluesse":[CPUF]}); assert not s.held
 print("Mainboard OK")
+class Karte:
+    name, speeds = "AMD Radeon RX 9070 XT", (15,100)
+    def __init__(s): s.log=[]
+    def read(s): return 1700,49
+    def set_curve(s,p,stop): s.log.append((p,stop))
+    def release(s): s.log.append("treiber")
+    def close(s): pass
+def karte(modes, held=None):
+    x=Karte(); return x, r.SpeedControl(modes,".",r.off,r.off,r.off,r.off,make_gpu_fan=lambda:x,held=held)
+for m in (*r.GPU_CURVES,"fest"):
+    for f in (0,15,60,100):
+        p,_=r.gpu_curve(m,f); assert len(p)==5 and p==sorted(p) and [q[1] for q in p]==sorted(q[1] for q in p) and p[-1][1]==100 and p[-1][0]<=100,(m,f)
+x,s=karte({}); s.step(); assert not x.log and s.zones()[0]["id"]==r.GPU, "ohne Auswahl unberührt"
+s.set(r.GPU,"leise",50); s.step(); s.step(); assert x.log==[(r.GPU_CURVES["leise"],True)] and not s.warnings()
+s.close(); assert len(x.log)==1 and s.memory()["anschluesse"]==[r.GPU], "Kurve bleibt nach dem Beenden"
+x,s=karte({r.GPU:{"modus":"bios","fest":50}}, s.memory()); s.step(); s.step(); assert x.log==["treiber"] and not s.memory()["anschluesse"]
+print("Grafikkarte OK")

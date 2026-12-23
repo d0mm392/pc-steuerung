@@ -10,7 +10,8 @@ from pathlib import Path
 import webview
 
 from licht import GROUPS, Lights
-from regelung import BIOS, CURVES, SpeedControl
+from hardware import GpuFan
+from regelung import BIOS, CURVES, GPU, SpeedControl
 from sensoren import Sensors
 from version import VERSION
 import erkennung
@@ -38,12 +39,14 @@ class Api:
             saved = {}
         self._speed = SpeedControl(saved.get("drehzahl", {}), BASE / "PawnIO",
                                    known=saved.get("usb_geraete", []), held=saved.get("verstellt"),
-                                   **options.get("speed", {"make_sensors": lambda: Sensors(BASE / "LHM")}))
+                                   **options.get("speed", {"make_sensors": lambda: Sensors(BASE / "LHM"),
+                                                           "make_gpu_fan": GpuFan}))
         self._lights = Lights(saved.get("licht", {}), saved.get("luefter_anzahl"), BASE,
                               board_saved=saved.get("mainboard_gespeichert"),
                               fans_set=saved.get("luefter_gesetzt", False),
                               **options.get("lights", {}))
         self._lock = threading.Lock()
+        self._folded = bool(saved.get("eingeklappt"))
         self._rivals, self._inventory, self._saved_memory = [], None, None
         self._programs = erkennung.programs(BASE)
         self._window = self._setup = None
@@ -67,7 +70,7 @@ class Api:
     def _save(self):
         with self._lock:
             self._saved_memory = (self._speed.memory(), sorted(self._speed.known))
-            data = {"usb_geraete": self._saved_memory[1], "verstellt": self._saved_memory[0], "drehzahl": self._speed.modes, "licht": self._lights.lights,
+            data = {"eingeklappt": self._folded, "usb_geraete": self._saved_memory[1], "verstellt": self._saved_memory[0], "drehzahl": self._speed.modes, "licht": self._lights.lights,
                     "luefter_anzahl": self._lights.fans, "luefter_gesetzt": self._lights.fans_set,
                     "mainboard_gespeichert": self._lights.board_saved}
             self._config.parent.mkdir(parents=True, exist_ok=True)
@@ -100,12 +103,12 @@ class Api:
             "temps": s.temps, "warnungen": warnings,
             "drehzahl": {z["id"]: {**s.mode(z["id"]), **z, "soll": s.duty.get(z["id"])} for z in s.zones()},
             "hardware": erkennung.overview(self._inventory or {}, s, light), "programme": self._programs,
-            "hub": "hub" in s.known, "anschluesse": [i + 1 for i in sorted(s.active)],
+            "eingeklappt": self._folded, "hub": "hub" in s.known, "anschluesse": [i + 1 for i in sorted(s.active)],
             "licht": light.state(), "luefter_anzahl": light.fans,
             "verbunden": light.connected, "status": light.status}
 
     def set_speed(self, zone, mode, fixed):
-        board = zone in self._speed.board
+        board = zone in self._speed.board or zone == GPU
         if (zone in self._speed.modes or board) and (mode in CURVES or mode == "fest" or (board and mode == BIOS)):
             self._speed.set(zone, mode, fixed)
             self._save()
@@ -114,6 +117,10 @@ class Api:
         for k in (GROUPS if key == "alle" else [key]):
             if key != "alle" or self._lights.usable(k) or self._lights.lights[k]["gesetzt"]:
                 self._lights.set(k, values)
+        self._save()
+
+    def set_folded(self, closed):
+        self._folded = bool(closed)
         self._save()
 
     def set_fans(self, fans):

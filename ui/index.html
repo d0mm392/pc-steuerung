@@ -21,15 +21,18 @@
   </section>
 
   <section>
-    <div class="head"><h1>Erkannte Hardware</h1><button class="btn-s" id="scan">Neu suchen</button></div>
-    <div id="hardware"><p class="note">Hardware wird gesucht</p></div>
-    <p class="note" id="programs"></p>
+    <div class="head"><h1><button class="fold" id="fold" aria-expanded="true" aria-controls="hw-body">Erkannte Hardware<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h1><button class="btn-s" id="scan">Neu suchen</button></div>
+    <p class="ms" id="hw-short" hidden></p>
+    <div id="hw-body">
+      <div id="hardware"><p class="note">Hardware wird gesucht</p></div>
+      <p class="note" id="programs"></p>
+    </div>
   </section>
 
   <section>
     <h1>Drehzahl</h1>
     <div id="speeds"></div>
-    <p class="note">Die Profile folgen der CPU-Temperatur, die Gehäuselüfter zusätzlich der Grafikkarte. Bei „Fest“ stoppen die Gehäuselüfter mit 0 %. Pumpen und CPU-Lüfter laufen immer weiter. Bei „BIOS“ greift das Programm nicht ein. Sonst wird ab 70 °C automatisch hochgeregelt, bei großer Hitze auf 100 %. Nach dem Schließen bleiben feste Drehzahlen und Farben, wie sie sind. Automatisch geregelt wird nur, solange das Programm offen ist. Anschlüsse am Mainboard mit Profil übernimmt danach wieder das BIOS.</p>
+    <p class="note">Die Profile folgen der CPU-Temperatur, die Gehäuselüfter zusätzlich der Grafikkarte. Bei „Fest“ stoppen die Gehäuselüfter mit 0 %. Pumpen und CPU-Lüfter laufen immer weiter. Bei „BIOS“ greift das Programm nicht ein. Sonst wird ab 70 °C automatisch hochgeregelt, bei großer Hitze auf 100 %. Nach dem Schließen bleiben feste Drehzahlen und Farben, wie sie sind. Automatisch geregelt wird nur, solange das Programm offen ist. Anschlüsse am Mainboard mit Profil übernimmt danach wieder das BIOS. Die Grafikkarte speichert ihr Profil selbst und regelt danach allein weiter.</p>
   </section>
 
   <section>

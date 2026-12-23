@@ -235,6 +235,22 @@ def save_mainboard():
         dev.close()
 
 
+class Od8Init(C.Structure):
+    _fields_ = [(n, C.c_int) for n in ("feature", "low", "high", "default")]
+
+
+class Od8Item(C.Structure):
+    _fields_ = [(n, C.c_int) for n in ("value", "requested", "reset")]
+
+
+class Od8Set(C.Structure):
+    _fields_ = [("count", C.c_int), ("items", Od8Item * 77)]
+
+
+class Od8Current(C.Structure):
+    _fields_ = [("count", C.c_int), ("items", C.c_int * 77)]
+
+
 class GpuTemp:
     """GPU-Temperatur aus dem AMD-Grafiktreiber, ohne Adminrechte."""
     EDGE = 8
@@ -265,6 +281,76 @@ class GpuTemp:
                 t = self.sensors(index).get(self.EDGE)
                 return t if t and 0 < t < 125 else None
         return None
+
+
+class GpuFan:
+    """Eigene Lüfterkurve der AMD-Karte (Overdrive 8). Die Karte regelt damit selbst weiter,
+    auch ohne dieses Programm. Nach einem Neustart gilt wieder die Kurve des Treibers."""
+    COUNT, ZERO_RPM, CURVE, HAS_CURVE = 77, 15, 19, 1 << 13
+
+    def __init__(self):
+        self.gpu = GpuTemp()
+        self.adl, self.ctx = self.gpu.adl, self.gpu.ctx
+        for self.index, self.name in self.gpu.adapters.values():
+            if re.search(r"RX|Pro W", self.name) and self._limits():
+                return
+        self.close()
+        raise OSError("Keine AMD-Grafikkarte mit einstellbarer Lüfterkurve")
+
+    def close(self):
+        self.adl.ADL2_Main_Control_Destroy(self.ctx)
+
+    def _limits(self):
+        caps, n, items = C.c_int(), C.c_int(self.COUNT), C.POINTER(Od8Init)()
+        if self.adl.ADL2_Overdrive8_Init_SettingX2_Get(
+                self.ctx, self.index, C.byref(caps), C.byref(n), C.byref(items)) or not items:
+            return False
+        try:
+            if not caps.value & self.HAS_CURVE or n.value < self.CURVE + 10:
+                return False
+            temp, speed = items[self.CURVE], items[self.CURVE + 1]
+            self.temps, self.speeds = (temp.low, temp.high), (speed.low, speed.high)
+            return speed.high == 100 and 0 <= speed.low < 50 and temp.high >= 95
+        finally:
+            _msvcrt.free(C.cast(items, C.c_void_p))
+
+    def current(self):
+        n, items = C.c_int(self.COUNT), C.POINTER(C.c_int)()
+        if self.adl.ADL2_Overdrive8_Current_SettingX2_Get(self.ctx, self.index, C.byref(n), C.byref(items)):
+            raise OSError("Lüfterkurve der Grafikkarte nicht lesbar")
+        try:
+            return items[:n.value]
+        finally:
+            _msvcrt.free(C.cast(items, C.c_void_p))
+
+    def _write(self, values, reset=0):
+        new, out = Od8Set(count=self.COUNT), Od8Current(count=self.COUNT)
+        for i, value in values.items():
+            new.items[i] = Od8Item(value, 1, reset)
+        if self.adl.ADL2_Overdrive8_Setting_Set(self.ctx, self.index, C.byref(new), C.byref(out)):
+            raise OSError("Grafiktreiber hat die Lüfterkurve abgelehnt")
+
+    def set_curve(self, points, may_stop):
+        """Fünf Punkte (°C, %). may_stop: Lüfter dürfen bei kühler Karte stehen."""
+        values = {self.ZERO_RPM: int(may_stop)}
+        for i, (temp, speed) in enumerate(points):
+            values[self.CURVE + 2 * i] = max(self.temps[0], min(self.temps[1], round(temp)))
+            values[self.CURVE + 2 * i + 1] = max(self.speeds[0], min(100, round(speed)))
+        now = self.current()
+        if all(now[i] == v for i, v in values.items()):
+            return
+        self._write(values)
+        now = self.current()
+        if any(now[i] != v for i, v in values.items()):
+            raise OSError("Grafiktreiber hat die Lüfterkurve nicht übernommen")
+
+    def release(self):
+        self._write({i: 0 for i in (self.ZERO_RPM, *range(self.CURVE, self.CURVE + 10))}, reset=1)
+
+    def read(self):
+        """(U/min, Prozent)"""
+        s = self.gpu.sensors(self.index)
+        return s.get(14), s.get(15)
 
 
 class CpuTemp:

@@ -34,7 +34,7 @@ function buildSpeed(zone, data) {
   const send = () => later("s" + zone, () => api().set_speed(zone, row.mode, +row.slider.input.value));
   for (const [mode, text] of Object.entries(PROFILES)) {
     if (mode === "bios" && !data.bios) continue;
-    const b = el("button", { textContent: text });
+    const b = el("button", { textContent: mode === "bios" ? data.automatik ?? text : text });
     b.setAttribute("role", "radio");
     b.dataset.mode = mode;
     b.onclick = () => { row.show(mode); send(); };
@@ -88,7 +88,19 @@ function changed(key, value) {        // nur neu zeichnen, wenn sich etwas geän
   once[key] = text;
   return true;
 }
+function fold(closed) {
+  $("fold").setAttribute("aria-expanded", !closed);
+  $("hw-body").hidden = closed;
+  $("hw-short").hidden = !closed;
+}
+$("fold").onclick = () => {
+  const closed = $("fold").getAttribute("aria-expanded") === "true";
+  busyUntil = Date.now() + 1500;
+  fold(closed);
+  api().set_folded(closed);
+};
 function showHardware(rows, programs) {
+  $("hw-short").textContent = rows.length ? `${rows.length} Einträge, ${rows.filter((h) => h.kann.length).length} steuerbar` : "Hardware wird gesucht";
   if (rows.length && changed("hw", rows)) $("hardware").replaceChildren(...rows.map((h) => el("div", { className: "row hw" },
     el("p", { className: "art", textContent: h.art }),
     el("div", {}, el("h3", { textContent: h.name }), el("p", { className: "ms", textContent: h.info })),
@@ -129,6 +141,7 @@ function render(s) {
     r.box.hidden = !d.gefunden && !d.gesetzt;
   }
   if (Date.now() < busyUntil) return;
+  fold(s.eingeklappt);
   for (const [zone, d] of Object.entries(s.drehzahl)) {
     const r = speeds[zone];
     r.show(d.modus);

@@ -20,6 +20,12 @@ EXIT_MIN = {"pumpe": 50, "radiator": 45, "gehaeuse": 35}  # nach dem Beenden, oh
 CPU_ALARM, GPU_ALARM = 92, 90
 PUMP_STALL = 1000  # U/min
 INTERVAL, REAPPLY = 2, 30
+GPU = "grafikkarte"
+GPU_CURVES = {  # Hotspot in °C -> Lüfter in %; die Karte regelt danach selbst
+    "leise": [(40, 15), (65, 30), (78, 45), (90, 70), (100, 100)],
+    "ausgeglichen": [(40, 20), (60, 35), (75, 52), (88, 80), (98, 100)],
+    "leistung": [(40, 30), (55, 50), (68, 70), (80, 90), (90, 100)],
+}
 BIOS = "bios"  # Mainboard-Anschluss nicht anfassen
 HOLD = 60  # wenn das BIOS erst nach einem Neustart wieder übernehmen kann
 
@@ -66,20 +72,28 @@ def target(zone, mode, fixed, cpu, gpu, pump_stalled=False):
     return max(low, min(100, round(value)))
 
 
+def gpu_curve(mode, fixed):
+    """(Kurve, dürfen die Lüfter bei kühler Karte stehen). Auch "Fest" steigt bei Hitze auf 100 %."""
+    if mode in GPU_CURVES:
+        return GPU_CURVES[mode], mode != "leistung"
+    return [(30, fixed), (60, fixed), (85, fixed), (93, max(fixed, 75)), (100, 100)], False
+
+
 class SpeedControl:
     def __init__(self, saved, module_dir, make_hub=hardware.FanHub, make_cooler=hardware.Cooler,
-                 make_gpu=hardware.GpuTemp, make_cpu=None, make_sensors=off, known=(), held=None):
+                 make_gpu=hardware.GpuTemp, make_cpu=None, make_sensors=off, make_gpu_fan=off, known=(), held=None):
         self.modes = {z: dict(modus=saved.get(z, {}).get("modus", DEFAULTS[z][0]),
                               fest=saved.get(z, {}).get("fest", DEFAULTS[z][1])) for z in ZONES}
         # Anschlüsse am Mainboard: Schlüssel beginnen mit "/", ohne Auswahl regelt das BIOS.
         self.modes.update({k: {"modus": m.get("modus", BIOS), "fest": m.get("fest", 50)}
-                           for k, m in saved.items() if k.startswith("/")})
+                           for k, m in saved.items() if k.startswith("/") or k == GPU})
+        self.card, self.card_rpm, self.card_min = None, None, 15
         self.known = set(known)  # USB-Geräte, die schon einmal da waren: "cooler", "hub"
         self.board, self.spinning, self.touched = {}, set(), set()
         self.boot, held = boot_id(), held or {}
         # Seit dem letzten Start verstellte Anschlüsse kennen ihren BIOS-Wert nicht mehr.
         self.held = set(held.get("anschluesse", [])) if held.get("start") == self.boot else set()
-        self.makers = {"hub": make_hub, "cooler": make_cooler, "gpu": make_gpu, "sensoren": make_sensors,
+        self.makers = {"hub": make_hub, "cooler": make_cooler, "gpu": make_gpu, "sensoren": make_sensors, "gpufan": make_gpu_fan,
                        "cpu": make_cpu or (lambda: hardware.CpuTemp(module_dir))}
         self.parts, self.retry, self.errors = {}, {}, {}
         self.lock = threading.Lock()
@@ -159,7 +173,10 @@ class SpeedControl:
             self.stalled = self.stalled + 1 if pump < PUMP_STALL else 0
         with self.lock:
             modes = {z: dict(m) for z, m in self.modes.items()}
+        self._step_gpu(modes.get(GPU, {"modus": BIOS}))
         for zone, m in modes.items():
+            if zone == GPU:
+                continue
             art = zone
             if zone.startswith("/"):
                 if zone not in self.board or m["modus"] == BIOS:
@@ -169,6 +186,27 @@ class SpeedControl:
             value = target(art, m["modus"], m["fest"], cpu, gpu, self.stalled >= 2)
             self.duty[zone] = max(value, self.low(zone))
         self._apply()
+
+    def _step_gpu(self, m):
+        def read(fan):
+            self.card, self.card_min = fan.name, fan.speeds[0]
+            return fan.read()
+        seen = self._use("gpufan", read)
+        self.card_rpm = seen[0] if seen else None
+        if not seen:
+            return
+        wanted = (m["modus"], m.get("fest"))
+        if m["modus"] == BIOS:
+            if GPU in self.touched | self.held and self._use("gpufan", lambda f: (f.release(),)):
+                self.touched.discard(GPU)
+                self.held.discard(GPU)
+                self.applied.pop(GPU, None)
+            return
+        old, at = self.applied.get(GPU, (None, 0))
+        if old != wanted or time.monotonic() - at >= REAPPLY:
+            self.touched.add(GPU)
+            if self._use("gpufan", lambda f: (f.set_curve(*gpu_curve(*wanted)),)):
+                self.applied[GPU] = (wanted, time.monotonic())
 
     def low(self, zone):
         """Untergrenze: Pumpen und CPU-Lüfter am Mainboard bleiben nie stehen."""
@@ -226,6 +264,9 @@ class SpeedControl:
                 wait = key in self.held and self.modes.get(key, {}).get("modus", BIOS) == BIOS
                 out.append({"id": key, "titel": f["titel"], "art": f["art"], "bios": True, "min": self.low(key),
                             "ort": "BIOS übernimmt nach dem Neustart" if wait else "Am Mainboard", "rpm": f["rpm"]})
+        if self.card:
+            out.append({"id": GPU, "titel": "Grafikkarte", "art": "gehaeuse", "bios": True, "automatik": "Treiber",
+                        "min": self.card_min, "ort": "Regelt sich selbst", "rpm": self.card_rpm})
         return out
 
     @property
@@ -237,6 +278,8 @@ class SpeedControl:
 
     def warnings(self):
         out = []
+        if self.card and "gpufan" in self.errors:
+            out.append("Lüfter der Grafikkarte: " + self.errors["gpufan"])
         if self.stalled >= 2:
             out.append("Pumpe dreht zu langsam. Alles läuft auf 100 %. Bitte PC prüfen.")
         if (self.temps["cpu"] or 0) >= CPU_ALARM:
@@ -246,7 +289,7 @@ class SpeedControl:
         if "hub" in self.errors and "hub" in self.known:
             out.append("Lüfter-Hub per USB nicht erreichbar: " + self.errors["hub"])
         if self.temps["cpu"] is None and any(
-                self.mode(z["id"])["modus"] in CURVES for z in self.zones()):
+                self.mode(z["id"])["modus"] in CURVES for z in self.zones() if z["id"] != GPU):
             out.append("Keine CPU-Temperatur. Die Profile laufen deshalb mit fester, sicherer Drehzahl.")
         return out
 
@@ -257,6 +300,8 @@ class SpeedControl:
         if self.thread:
             self.thread.join(6)
         for z, m in self.modes.items():
+            if z == GPU:  # die Kurve steckt in der Karte und läuft weiter
+                continue
             if z.startswith("/"):
                 if self.duty.get(z) is None:
                     continue

@@ -60,10 +60,12 @@ def overview(inv, speed, lights):
     for name in inv.get("board", []):
         add("Mainboard", name, "", *light("mainboard"))
     for name in inv.get("gpu", []):
-        add("Grafikkarte", name, "")
+        add("Grafikkarte", name, "", *(["Drehzahl"] if name == speed.card else []))
     for d in lights.of("grafikkarte"):
         add("Grafikkarte", d.name, "Beleuchtung", "Licht")
     for zone in speed.zones():
+        if zone["id"] == "grafikkarte":
+            continue
         add("Pumpe" if zone["art"] == "pumpe" else "Lüfter", zone["titel"], zone["ort"], "Drehzahl",
             *(light(zone["licht"]) if zone.get("licht") else []))
     for d in lights.others():

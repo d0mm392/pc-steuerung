@@ -3,7 +3,7 @@
 Beleuchtung und Drehzahlen in einem Programm, für Windows 10 und 11. Es erkennt selbst, was im PC steckt und was davon steuerbar ist.
 
 - **Beleuchtung:** alles, was [OpenRGB](https://openrgb.org) unterstützt (RAM, Mainboard, Lüfter, Grafikkarte, Tastatur, Maus).
-- **Drehzahl:** Lüfteranschlüsse am Mainboard über LibreHardwareMonitor, dazu Lian Li SL-Infinity Hub und Lian Li Galahad II Trinity per USB.
+- **Drehzahl:** Lüfteranschlüsse am Mainboard über LibreHardwareMonitor, dazu Lian Li SL-Infinity Hub und Lian Li Galahad II Trinity per USB, und die Lüfterkurve von AMD-Grafikkarten (Overdrive 8). NVIDIA-Lüfter werden nicht verstellt.
 - **Sicherheit:** Mainboard-Lüfter regelt das BIOS, bis man selbst etwas anderes wählt. Bei Hitze wird automatisch hochgeregelt.
 
 Echt getestet ist das Programm bisher nur auf einem PC. Nutzung auf eigene Gefahr.
