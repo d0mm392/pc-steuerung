@@ -12,6 +12,7 @@ from openrgb_client import Client, scale
 GROUPS = {"luefter": "Gehäuselüfter", "radiator": "Radiatorlüfter", "ram": "RAM", "pumpe": "Wasserpumpe",
           "mainboard": "Mainboard", "grafikkarte": "Grafikkarte", "tastatur": "Tastatur", "maus": "Maus",
           "kuehlung": "Weitere Lüfter", "sonstige": "Weitere Geräte"}
+SETTLE = 2.5  # Sekunden, die OpenRGB nach dem letzten Auftrag zum Schreiben bekommt
 OPEN_END = 60  # LEDs je Anschluss, dessen Länge niemand kennt; überzählige bleiben wirkungslos
 STATIC = "Eine Farbe"
 RADIATOR_MODES = {STATIC: 3, "Rainbow": 1, "Rainbow Morph": 2, "Breathing Color": 4, "Runway": 5,
@@ -41,6 +42,7 @@ class Lights:
                  make_cooler=hardware.Cooler, save_board=hardware.save_mainboard, board_saved=None):
         self.save_board, self.board_saved = save_board, board_saved  # zuletzt im Board gespeichert
         self.board_sent = None
+        self.sent_at = float("-inf")  # letzter Auftrag an OpenRGB
         self.lights = {k: {**DEFAULT, **saved.get(k, {})} for k in GROUPS}
         self.fans = (list(fans or []) + [0] * 4)[:4]  # Lüfter je Hub-Anschluss
         self.fans_set = fans_set or any(self.fans)  # sonst wird die Anzahl angenommen
@@ -169,6 +171,7 @@ class Lights:
 
     def _send(self, key):
         v = self.lights[key]
+        self.sent_at = time.monotonic()
         if key == "mainboard" and self.of(key):
             self.board_sent = dict(v)
         for d in self.of(key):
@@ -242,6 +245,9 @@ class Lights:
         done.wait(timeout)
 
     def close(self):
+        # OpenRGB bestätigt nichts und schreibt im Hintergrund; zu früh beendet, fehlen Farben,
+        # und beim RAM bräche die Übertragung mittendrin ab.
+        time.sleep(max(0, self.sent_at + SETTLE - time.monotonic()))
         self._drop()
         if self.cooler:
             self.cooler.close()

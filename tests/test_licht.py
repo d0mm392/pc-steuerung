@@ -42,4 +42,12 @@ assert L.state()["radiator"]["gefunden"] and L.connected
 assert L.state()["tastatur"]["gefunden"]; L.set("mainboard", {"an": True, "farbe": "#112233"}); L.finish(5); assert gespeichert == [1]
 L.finish(5); assert gespeichert == [1], "ohne Änderung nicht erneut speichern"
 L.set("mainboard", {"farbe": "#445566"}); L.finish(5); assert gespeichert == [1, 1] and L.board_saved["farbe"] == "#445566"
-L.close(); print("Licht OK")
+t=time.monotonic(); L._send("ram"); L.close(); assert time.monotonic()-t>=licht.SETTLE, "OpenRGB braucht Zeit zum Schreiben"
+import openrgb_client as oc
+class Fang(oc.Client):
+    def __init__(self): self.log=[]
+    def send(self,*a): self.log.append(a)
+puls=oc.Mode("Color Pulse",1,oc.HAS_MODE_COLOR,0,0,0,0,2,2,0,0,0,2,[(9,9,9),(9,9,9)])
+Fang().set_mode(oc.Device(0,1,"RAM",[puls]),"Color Pulse",(0,208,255),50,100)
+assert puls.colors==[(0,208,255),(0,0,0)], "zwei gleiche Farben wären ein stehendes Licht"
+print("Licht OK")

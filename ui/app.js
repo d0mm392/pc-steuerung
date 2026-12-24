@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const PROFILES = { bios: "BIOS", leise: "Leise", ausgeglichen: "Ausgeglichen", leistung: "Leistung", fest: "Fest" };
 const PRESETS = { Rot: "#ff0000", Orange: "#ff6a00", Gelb: "#ffd000", Grün: "#00ff40", Türkis: "#00d0ff", Blau: "#0040ff", Violett: "#a000ff", Weiß: "#ffffff" };
-const EFFECTS = { "Breathing": "Atmen", "Breathing Color": "Atmen", "Rainbow": "Regenbogen", "Rainbow Wave": "Regenbogenwelle", "Rainbow Morph": "Regenbogenwechsel", "Spectrum Cycle": "Farbwechsel", "ColorCycle": "Farbkreis", "Meteor": "Meteor", "Runway": "Lauflicht", "Vortex": "Wirbel", "Crossing Over": "Kreuzung", "Colorful Starry Night": "Bunter Sternenhimmel", "Static Starry Night": "Sternenhimmel", "Big Bang": "Urknall", "Colors Morph": "Farbübergang", "Wave": "Welle", "Random": "Zufall", "Music": "Musik", "Strobe": "Blitzen", "Snow": "Schnee", "Inclined Rain": "Regen", "Reactive": "Tastendruck", "Neon": "Neon", "Pump": "Pumpe", "Water": "Wasser" };
+const EFFECTS = { "Breathing": "Atmen", "Breathing Color": "Atmen", "Rainbow": "Regenbogen", "Rainbow Wave": "Regenbogenwelle", "Rainbow Morph": "Regenbogenwechsel", "Spectrum Cycle": "Farbwechsel", "ColorCycle": "Farbkreis", "Meteor": "Meteor", "Runway": "Lauflicht", "Vortex": "Wirbel", "Crossing Over": "Kreuzung", "Colorful Starry Night": "Bunter Sternenhimmel", "Static Starry Night": "Sternenhimmel", "Big Bang": "Urknall", "Colors Morph": "Farbübergang", "Wave": "Welle", "Random": "Zufall", "Music": "Musik", "Strobe": "Blitzen", "Snow": "Schnee", "Inclined Rain": "Regen", "Reactive": "Tastendruck", "Neon": "Neon", "Pump": "Pumpe", "Color Shift": "Farbe ein und aus", "Color Pulse": "Pulsieren", "Color Wave": "Farbwelle", "Visor": "Pendeln", "Rain": "Regentropfen", "Marquee": "Laufband", "Sequential": "Nacheinander", "Water": "Wasser" };
 const api = () => window.pywebview.api;
 let busyUntil = 0;          // während der Bedienung nicht vom Server überschreiben
 const timers = {};
@@ -128,7 +128,7 @@ function render(s) {
       $("s-" + zone).textContent = d.soll == null ? "" : `Leistung ${d.soll} %`;
     }
     const r = speeds[zone] ??= buildSpeed(zone, d);
-    r.info.textContent = d.bios ? `${d.ort}${d.rpm == null ? "" : `, ${Math.round(d.rpm).toLocaleString("de-DE")} U/min`}` : d.ort;
+    r.info.textContent = d.bios ? `${d.ort}${d.rpm == null ? "" : `, ${Math.round(d.rpm).toLocaleString("de-DE")} U/min`}${!d.automatik && !["bios", "fest"].includes(d.modus) ? ". Profil nur bei offenem Programm, danach BIOS" : ""}` : d.ort;
   }
   for (const [zone, r] of Object.entries(speeds)) r.box.hidden = !(zone in s.drehzahl);
   $("hub").hidden = !s.hub;
@@ -136,7 +136,7 @@ function render(s) {
   if (s.anschluesse.length) $("ports").textContent = `Für die Beleuchtung am Lian Li Hub. Lüfter drehen an Anschluss ${s.anschluesse.join(", ")}.`;
   for (const [key, d] of Object.entries(s.licht)) {
     const r = lights[key] ??= buildLight(key, d);
-    r.info.textContent = r.info.title = d.info;
+    r.info.textContent = r.info.title = d.gefunden && !d.gesetzt ? "Noch nicht eingestellt, bleibt unverändert" : d.info;
     r.box.classList.toggle("off", !d.gefunden && s.verbunden);
     r.box.hidden = !d.gefunden && !d.gesetzt;
   }

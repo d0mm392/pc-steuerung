@@ -210,6 +210,8 @@ class Client:
         if m.flags & HAS_MODE_COLOR:
             m.color_mode = COLORS_MODE
             m.colors = [dimmed] * max(len(m.colors), m.colors_min, 1)
+            if m.colors_min == 2:  # Wechsel zwischen zwei Farben: mit gleicher Farbe bewegt sich nichts
+                m.colors[1::2] = [(0, 0, 0)] * len(m.colors[1::2])
         elif m.flags & HAS_PER_LED:
             m.color_mode = COLORS_PER_LED
         body = struct.pack("<i", idx) + m.pack()

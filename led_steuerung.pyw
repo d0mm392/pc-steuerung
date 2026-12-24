@@ -35,8 +35,11 @@ class Api:
         self._config = config
         try:
             saved = json.loads(config.read_text("utf-8"))
-        except (OSError, ValueError):
+        except OSError:
             saved = {}
+        except ValueError:  # beschädigt: aufheben statt überschreiben
+            saved = {}
+            config.replace(config.with_suffix(".defekt"))
         self._speed = SpeedControl(saved.get("drehzahl", {}), BASE / "PawnIO",
                                    known=saved.get("usb_geraete", []), held=saved.get("verstellt"),
                                    **options.get("speed", {"make_sensors": lambda: Sensors(BASE / "LHM"),
@@ -75,7 +78,10 @@ class Api:
                     "mainboard_gespeichert": self._lights.board_saved}
             self._config.parent.mkdir(parents=True, exist_ok=True)
             tmp = self._config.with_suffix(".tmp")
-            tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), "utf-8")
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(json.dumps(data, indent=2, ensure_ascii=False))
+                f.flush()
+                os.fsync(f.fileno())  # sonst kann die Datei nach einem Absturz leer sein
             tmp.replace(self._config)
 
     def _close(self, timeout=8):
