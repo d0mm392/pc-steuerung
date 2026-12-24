@@ -13,6 +13,7 @@ GROUPS = {"luefter": "Gehäuselüfter", "radiator": "Radiatorlüfter", "ram": "R
           "mainboard": "Mainboard", "grafikkarte": "Grafikkarte", "tastatur": "Tastatur", "maus": "Maus",
           "kuehlung": "Weitere Lüfter", "sonstige": "Weitere Geräte"}
 SETTLE = 2.5  # Sekunden, die OpenRGB nach dem letzten Auftrag zum Schreiben bekommt
+RAM_PAUSE, STICK_PAUSE = 1.5, 0.5  # RAM speichert Effekte dauerhaft; zu schnelle Wechsel hängen ihn auf
 OPEN_END = 60  # LEDs je Anschluss, dessen Länge niemand kennt; überzählige bleiben wirkungslos
 STATIC = "Eine Farbe"
 RADIATOR_MODES = {STATIC: 3, "Rainbow": 1, "Rainbow Morph": 2, "Breathing Color": 4, "Runway": 5,
@@ -42,7 +43,7 @@ class Lights:
                  make_cooler=hardware.Cooler, save_board=hardware.save_mainboard, board_saved=None):
         self.save_board, self.board_saved = save_board, board_saved  # zuletzt im Board gespeichert
         self.board_sent = None
-        self.sent_at = float("-inf")  # letzter Auftrag an OpenRGB
+        self.sent_at = self.ram_at = float("-inf")  # letzter Auftrag an OpenRGB, an den RAM
         self.lights = {k: {**DEFAULT, **saved.get(k, {})} for k in GROUPS}
         self.fans = (list(fans or []) + [0] * 4)[:4]  # Lüfter je Hub-Anschluss
         self.fans_set = fans_set or any(self.fans)  # sonst wird die Anzahl angenommen
@@ -169,18 +170,30 @@ class Lights:
     def title(self, device):
         return GROUPS[device.group]
 
+    def ram_stuck(self):
+        """Corsair-DDR5 ohne "Direct": der Lichtchip läuft vermutlich nur im Notbetrieb."""
+        return any("corsair" in d.name.lower() and "ddr5" in d.name.lower()
+                   and "Direct" not in [m.name for m in d.modes] for d in self.of("ram"))
+
     def _send(self, key):
-        v = self.lights[key]
+        if key == "ram":  # erst warten, dann den neuesten Stand senden
+            time.sleep(max(0, self.ram_at + RAM_PAUSE - time.monotonic()))
+        v = dict(self.lights[key])
         self.sent_at = time.monotonic()
         if key == "mainboard" and self.of(key):
             self.board_sent = dict(v)
-        for d in self.of(key):
+        for n, d in enumerate(self.of(key)):
+            if key == "ram" and n:
+                time.sleep(STICK_PAUSE)
             if not v["an"] or not v["helligkeit"]:
                 self.client.set_static(d, (0, 0, 0))
             elif v["effekt"] == STATIC:
                 self.client.set_static(d, rgb(v["farbe"]), v["helligkeit"])
             else:
                 self.client.set_mode(d, v["effekt"], rgb(v["farbe"]), v["tempo"], v["helligkeit"])
+        self.sent_at = time.monotonic()
+        if key == "ram":
+            self.ram_at = self.sent_at
 
     def set(self, key, values):
         self.lights[key].update({k: v for k, v in values.items() if k in DEFAULT}, gesetzt=True)

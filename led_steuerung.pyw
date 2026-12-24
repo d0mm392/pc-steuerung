@@ -102,6 +102,9 @@ class Api:
         warnings = s.warnings()
         for name in self._rivals:
             warnings.insert(0, f"{name} läuft noch und kann diese Einstellungen überschreiben. Bitte beenden.")
+        if light.ram_stuck():
+            warnings.append("Der RAM meldet nur eingeschränkten Betrieb. Falls sein Licht nicht reagiert: PC herunterfahren, "
+                            "eine Minute vom Strom trennen und neu starten.")
         missing = [p["name"] for p in self._programs if not p["ok"]]
         if missing:
             warnings.append("Es fehlt: " + ", ".join(missing) + ". Bitte das Setup noch einmal ausführen.")

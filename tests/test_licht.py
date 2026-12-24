@@ -18,7 +18,7 @@ log.clear(); L.set("tastatur",{"farbe":"#ff0000","helligkeit":50}); warte(lambda
 assert (d,p)==(2,1101); r=Reader(x[8:]); r.text(); v=r.get("i11I"); assert v[9]==2 and v[11]==1; assert log[1][2][6:]==b"\xff\0\0\0"
 log.clear()
 for k in licht.GROUPS: L.set(k,{"an":False})
-time.sleep(1); assert {l[0] for l in log}=={0,1,2,3,4} and radiator and all(not any(l[2][6:]) for l in log if l[1]==1050)
+time.sleep(1+licht.RAM_PAUSE); assert {l[0] for l in log}=={0,1,2,3,4} and radiator and all(not any(l[2][6:]) for l in log if l[1]==1050)
 log.clear(); L.set("pumpe",{"an":True,"effekt":"Meteor","farbe":"#0040ff","helligkeit":100}); time.sleep(.4)
 r=Reader(log[-1][2][8:]); assert r.text()=="Meteor"; r.get("i11I"); assert r.colors()==[(0,64,255)]*4
 L.set_fans([1,3,0,0]); time.sleep(.6); assert [z[3] for z in DEV[4][3]][:4]==[16,16,48,48]
@@ -50,4 +50,13 @@ class Fang(oc.Client):
 puls=oc.Mode("Color Pulse",1,oc.HAS_MODE_COLOR,0,0,0,0,2,2,0,0,0,2,[(9,9,9),(9,9,9)])
 Fang().set_mode(oc.Device(0,1,"RAM",[puls]),"Color Pulse",(0,208,255),50,100)
 assert puls.colors==[(0,208,255),(0,0,0)], "zwei gleiche Farben wären ein stehendes Licht"
+ddr=lambda *namen: oc.Device(0,1,"Corsair Vengeance RGB DDR5",[oc.Mode(n,0,0,0,0,0,0,0,0,0,0,0,0,[]) for n in namen])
+R=licht.Lights({"ram":{"gesetzt":True,"effekt":"Color Pulse"}},[],".",start_server=False); zeiten=[]
+class Merker:
+    def set_mode(self,d,effekt,*a): zeiten.append((time.monotonic(),effekt))
+R.client=Merker(); R.devices=[ddr("Direct","Custom"),ddr("Direct","Custom")]
+assert not R.ram_stuck(); R._send("ram"); R.lights["ram"]["effekt"]="Rainbow"; R._send("ram")
+assert [e for _,e in zeiten]==["Color Pulse"]*2+["Rainbow"]*2
+assert zeiten[1][0]-zeiten[0][0]>=licht.STICK_PAUSE-.02 and zeiten[2][0]-zeiten[1][0]>=licht.RAM_PAUSE-.02, "RAM braucht Pausen"
+R.devices=[ddr("Custom")]; assert R.ram_stuck()
 print("Licht OK")
